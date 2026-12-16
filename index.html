@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Minha Biblioteca</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --card: #fff;
+      --tx: #23201b;
+      --mut: #6f6a60;
+      --bd: #ddd8cc;
+      --ac: #2f5d50;
+      --acx: #fff;
+      --warn: #a4472b;
+      --ok: #2f7a4f
+    }
+
+    @media (prefers-color-scheme:dark) {
+      :root {
+        --bg: #171715;
+        --card: #22221f;
+        --tx: #ece8df;
+        --mut: #9d978a;
+        --bd: #38372f;
+        --ac: #6fb59f;
+        --acx: #10201b;
+        --warn: #e08a6a;
+        --ok: #74c08f
+      }
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--tx)
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: var(--bg);
+      border-bottom: 1px solid var(--bd);
+      padding: 12px 16px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center
+    }
+
+    h1 {
+      font-size: 18px;
+      margin: 0 8px 0 0
+    }
+
+    input,
+    select,
+    textarea,
+    button {
+      font: inherit;
+      color: inherit
+    }
+
+    input,
+    select,
+    textarea {
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 8px;
+      padding: 8px 10px;
+      width: 100%
+    }
+
+    button {
+      border: 1px solid var(--bd);
+      background: var(--card);
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer
+    }
+
+    button.pri {
+      background: var(--ac);
+      color: var(--acx);
+      border-color: var(--ac)
+    }
+
+    button.dng {
+      color: var(--warn)
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: default
+    }
+
+    #busca {
+      flex: 1 1 240px;
+      min-width: 180px
+    }
+
+    #filtro {
+      width: auto
+    }
+
+    main {
+      padding: 16px;
+      max-width: 1200px;
+      margin: 0 auto
+    }
+
+    #info {
+      color: var(--mut);
+      margin: 0 0 12px
+    }
+
+    #grade {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 14px
+    }
+
+    .livro {
+      background: var(--card);
+      border: 1px solid var(--bd);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column
+    }
+
+    .livro:hover {
+      border-color: var(--ac)
+    }
+
+    .capa {
+      aspect-ratio: 2/3;
+      background: #8a8577;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      padding: 10px;
+      text-align: center;
+      font-weight: 600;
+      overflow: hidden
+    }
+
+    .capa img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block
+    }
+
+    .meta {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 13px
+    }
+
+    .meta b {
+      font-size: 14px;
+      line-height: 1.25
+    }
+
+    .meta span {
+      color: var(--mut)
+    }
+
+    .tag {
+      display: inline-block;
+      border: 1px solid var(--bd);
+      border-radius: 99px;
+      padding: 0 8px;
+      font-size: 12px;
+      margin-top: 4px;
+      width: fit-content
+    }
+
+    .tag.lido {
+      color: var(--ok);
+      border-color: var(--ok)
+    }
+
+    .tag.lendo {
+      color: var(--ac);
+      border-color: var(--ac)
+    }
+
+    .vazio {
+      grid-column: 1/-1;
+      text-align: center;
+      color: var(--mut);
+      padding: 40px 0
+    }
+
+    dialog {
+      border: 1px solid var(--bd);
+      border-radius: 14px;
+      background: var(--bg);
+      color: var(--tx);
+      padding: 0;
+      width: min(640px, 94vw);
+      max-height: 92vh
+    }
+
+    dialog::backdrop {
+      background: rgba(0, 0, 0, .45)
+    }
+
+    .dlg {
+      padding: 18px;
+      overflow: auto;
+      max-height: 92vh
+    }
+
+    .dlg h2 {
+      margin: 0 0 12px;
+      font-size: 17px
+    }
+
+    .linha {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px
+    }
+
+    .campos {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px
+    }
+
+    .campos .full {
+      grid-column: 1/-1
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 13px;
+      color: var(--mut)
+    }
+
+    .acoes {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 14px;
+      flex-wrap: wrap
+    }
+
+    .acoes .esq {
+      margin-right: auto
+    }
+
+    #resultados {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px
+    }
+
+    .res {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      border: 1px solid var(--bd);
+      background: var(--card);
+      border-radius: 8px;
+      padding: 6px;
+      cursor: pointer;
+      text-align: left
+    }
+
+    .res:hover {
+      border-color: var(--ac)
+    }
+
+    .res img,
+    .res .sem {
+      width: 36px;
+      height: 54px;
+      object-fit: cover;
+      border-radius: 3px;
+      background: #8a8577;
+      flex: none
+    }
+
+    .res small {
+      color: var(--mut);
+      display: block
+    }
+
+    #previa {
+      width: 70px;
+      height: 105px;
+      object-fit: cover;
+      border-radius: 4px;
+      background: #8a8577;
+      display: none
+    }
+
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      background: var(--tx);
+      color: var(--bg);
+      padding: 10px 16px;
+      border-radius: 10px;
+      display: none;
+      z-index: 20;
+      max-width: 90vw
+    }
+
+    #estado {
+      font-size: 13px;
+      color: var(--mut)
+    }
+
+    #estado.sujo {
+      color: var(--warn);
+      font-weight: 600
+    }
+
+    .ajuda {
+      font-size: 13px;
+      color: var(--mut);
+      margin: 0 0 10px
+    }
+
+    @media (max-width:520px) {
+      .campos {
+        grid-template-columns: 1fr
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>📚 Minha Biblioteca</h1>
+    <input id="busca" type="search" placeholder="Pesquisar por título, autor, ISBN, editora ou prateleira…"
+      autocomplete="off">
+    <select id="filtro" aria-label="Filtrar por situação">
+      <option value="">Todos</option>
+      <option value="nao">Não lidos</option>
+      <option value="lendo">Lendo</option>
+      <option value="lido">Lidos</option>
+    </select>
+    <button id="btnNovo" class="pri">+ Adicionar</button>
+    <button id="btnSalvar" disabled>Salvar</button>
+    <button id="btnConfig" title="Configurações e backup">⚙</button>
+    <span id="estado"></span>
+  </header>
+
+  <main>
+    <p id="info"></p>
+    <div id="grade"></div>
+  </main>
+
+  <!-- Adicionar / editar -->
+  <dialog id="dlgLivro">
+    <form method="dialog" class="dlg" id="formLivro">
+      <h2 id="tituloDlg">Adicionar livro</h2>
+      <div id="blocoBusca">
+        <p class="ajuda">Cole o link do Google Livros, o ISBN ou digite o título. Os demais dados são preenchidos
+          automaticamente.</p>
+        <div class="linha">
+          <input id="q" placeholder="Link do Google Livros, ISBN ou título" autocomplete="off">
+          <button type="button" id="btnBuscar" class="pri">Buscar</button>
+        </div>
+        <div id="resultados"></div>
+      </div>
+      <div class="campos">
+        <label class="full">Título *<input id="f_titulo" required></label>
+        <label class="full">Autor(es)<input id="f_autor" placeholder="Separe por vírgula"></label>
+        <label>Editora<input id="f_editora"></label>
+        <label>Ano<input id="f_ano" inputmode="numeric" maxlength="4"></label>
+        <label>ISBN<input id="f_isbn"></label>
+        <label>Nº de páginas<input id="f_paginas" type="number" min="0"></label>
+        <label>Início da leitura<input id="f_inicio" type="date"></label>
+        <label>Fim da leitura<input id="f_fim" type="date"></label>
+        <label>Localização na prateleira<input id="f_local" placeholder="Ex.: A3-02"></label>
+        <label>Link do Google Livros<input id="f_link" type="url"></label>
+        <label class="full">URL da capa
+          <div class="linha" style="margin:0"><input id="f_capa" type="url"><img id="previa" alt=""></div>
+        </label>
+        <label class="full">Observações<textarea id="f_obs" rows="2"></textarea></label>
+      </div>
+      <div class="acoes">
+        <button type="button" id="btnExcluir" class="dng esq" hidden>Excluir</button>
+        <button type="button" id="btnCancelar">Cancelar</button>
+        <button type="submit" class="pri">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Configuração -->
+  <dialog id="dlgConfig">
+    <form method="dialog" class="dlg" id="formConfig">
+      <h2>Configurações</h2>
+      <p class="ajuda">Para <b>salvar</b> no GitHub, a página precisa de um token com permissão de escrita em um único
+        repositório (veja o README). O token fica guardado somente neste navegador.</p>
+      <div class="campos">
+        <label>Usuário/organização<input id="c_owner"></label>
+        <label>Repositório<input id="c_repo"></label>
+        <label>Branch<input id="c_branch"></label>
+        <label>Arquivo JSON<input id="c_path"></label>
+        <label class="full">Token de acesso pessoal (fine-grained)<input id="c_token" type="password" autocomplete="off"
+            placeholder="github_pat_…"></label>
+      </div>
+      <div class="acoes">
+        <button type="button" id="btnExportar" class="esq">Exportar JSON</button>
+        <button type="button" id="btnImportar">Importar JSON</button>
+        <button type="button" id="btnFecharCfg">Cancelar</button>
+        <button type="submit" class="pri">Salvar configuração</button>
+      </div>
+      <input id="arquivo" type="file" accept="application/json" hidden>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      var $ = function (s) {return document.querySelector(s);};
+      var CFG_KEY = 'biblioteca.config.v1';
+      var state = {livros: [], sha: null, sujo: false, editId: null};
+      var cfg = lerConfig();
+
+      /* ---------- utilidades ---------- */
+      function norm(s) {return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();}
+      function novoId() {return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(16).slice(2);}
+      function toast(msg, ms) {
+        var t = $('#toast'); t.textContent = msg; t.style.display = 'block';
+        clearTimeout(toast._t); toast._t = setTimeout(function () {t.style.display = 'none';}, ms || 3500);
+      }
+      function utf8ParaB64(str) {
+        var bytes = new TextEncoder().encode(str), bin = '';
+        for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+      }
+      function b64ParaUtf8(b64) {
+        var bin = atob(b64), bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+      }
+      function https(u) {
+        if (!u) return '';
+        u = String(u).replace(/^http:\/\//i, 'https://').replace('&edge=curl', '');
+        return /^https:\/\//i.test(u) ? u : '';
+      }
+      function situacao(l) {return l.fim ? 'lido' : (l.inicio ? 'lendo' : 'nao');}
+      var ROTULO = {lido: 'Lido', lendo: 'Lendo', nao: 'Não lido'};
+
+      /* ---------- configuração ---------- */
+      function lerConfig() {
+        var c = {owner: '', repo: '', branch: 'main', path: 'data/livros.json', token: ''};
+        // Se estiver no GitHub Pages (usuario.github.io/repo/), deduz usuário e repositório.
+        var m = location.hostname.match(/^([^.]+)\.github\.io$/i);
+        if (m) {c.owner = m[1]; c.repo = location.pathname.split('/').filter(Boolean)[0] || (m[1] + '.github.io');}
+        try {
+          var salvo = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+          Object.keys(salvo).forEach(function (k) {if (salvo[k]) c[k] = salvo[k];});
+        } catch (e) { }
+        return c;
+      }
+      function gravarConfig() {try {localStorage.setItem(CFG_KEY, JSON.stringify(cfg));} catch (e) {toast('Não foi possível guardar a configuração neste navegador.');} }
+
+      /* ---------- GitHub ---------- */
+      function apiUrl() {
+        return 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo) +
+          '/contents/' + cfg.path.split('/').map(encodeURIComponent).join('/');
+      }
+      function cab() {
+        var h = {'Accept': 'application/vnd.github+json'};
+        if (cfg.token) h['Authorization'] = 'Bearer ' + cfg.token;
+        return h;
+      }
+      function lerDados(texto) {
+        var j = JSON.parse(texto);
+        return Array.isArray(j) ? j : (Array.isArray(j.livros) ? j.livros : []);
+      }
+      async function carregar() {
+        if (cfg.owner && cfg.repo) {
+          try {
+            var r = await fetch(apiUrl() + '?ref=' + encodeURIComponent(cfg.branch) + '&_=' + Date.now(), {headers: cab(), cache: 'no-store'});
+            if (r.ok) {
+              var j = await r.json();
+              state.sha = j.sha; state.livros = lerDados(b64ParaUtf8(j.content)); state.sujo = false;
+              return;
+            }
+            if (r.status === 404) {state.sha = null; state.livros = []; state.sujo = false; return;}
+          } catch (e) { /* cai para o arquivo local */}
+        }
+        try {
+          var r2 = await fetch(cfg.path + '?_=' + Date.now(), {cache: 'no-store'});
+          if (r2.ok) {state.livros = lerDados(await r2.text());}
+        } catch (e) {toast('Não foi possível carregar a biblioteca.');}
+      }
+      async function salvar() {
+        if (!cfg.token || !cfg.owner || !cfg.repo) {abrirConfig(); toast('Informe o repositório e o token para salvar.'); return;}
+        var btn = $('#btnSalvar'); btn.disabled = true; btn.textContent = 'Salvando…';
+        try {
+          var corpo = {
+            message: 'chore: atualiza biblioteca (' + state.livros.length + ' livros)',
+            content: utf8ParaB64(JSON.stringify({livros: state.livros}, null, 2) + '\n'),
+            branch: cfg.branch
+          };
+          if (state.sha) corpo.sha = state.sha;
+          var r = await fetch(apiUrl(), {method: 'PUT', headers: Object.assign({'Content-Type': 'application/json'}, cab()), body: JSON.stringify(corpo)});
+          var j = await r.json().catch(function () {return {};});
+          if (r.ok) {state.sha = j.content.sha; state.sujo = false; toast('Biblioteca salva no GitHub.');}
+          else if (r.status === 409 || r.status === 422) toast('O arquivo mudou no GitHub. Exporte seus dados, recarregue a página e tente de novo.', 7000);
+          else if (r.status === 401 || r.status === 403) toast('Token sem permissão ou expirado. Confira as configurações.', 6000);
+          else toast('Erro ao salvar (' + r.status + '): ' + (j.message || ''), 6000);
+        } catch (e) {toast('Falha de rede ao salvar.');}
+        btn.textContent = 'Salvar'; atualizarEstado();
+      }
+
+      /* ---------- Google Livros ---------- */
+      function idDoLink(t) {
+        var m = t.match(/[?&]id=([\w-]{8,})/) || t.match(/\/books\/edition\/[^/]+\/([\w-]{8,})/) || t.match(/\/books\/about\/[^?]*\?[^#]*id=([\w-]{8,})/);
+        return m ? m[1] : null;
+      }
+      function doVolume(v) {
+        var i = v.volumeInfo || {}, ids = (i.industryIdentifiers || []).map(function (x) {return x.identifier;}).join(', ');
+        var capa = i.imageLinks ? (i.imageLinks.thumbnail || i.imageLinks.smallThumbnail) : '';
+        return {
+          titulo: [i.title, i.subtitle].filter(Boolean).join(': '),
+          autor: (i.authors || []).join(', '),
+          editora: i.publisher || '',
+          ano: (i.publishedDate || '').slice(0, 4),
+          isbn: ids,
+          paginas: i.pageCount || '',
+          capa: https(capa),
+          link: i.infoLink ? https(i.infoLink) : (v.id ? 'https://books.google.com/books?id=' + v.id : '')
+        };
+      }
+      async function buscarGoogle() {
+        var q = $('#q').value.trim(); if (!q) return;
+        var box = $('#resultados'); box.textContent = 'Buscando…';
+        try {
+          var id = /^https?:\/\//i.test(q) ? idDoLink(q) : null;
+          if (id) {
+            var r = await fetch('https://www.googleapis.com/books/v1/volumes/' + encodeURIComponent(id));
+            if (!r.ok) throw new Error('http ' + r.status);
+            preencher(doVolume(await r.json())); box.textContent = ''; return;
+          }
+          var isbn = q.replace(/[-\s]/g, '');
+          var termo = /^\d{10}(\d{3})?$/.test(isbn) ? 'isbn:' + isbn : q;
+          var r2 = await fetch('https://www.googleapis.com/books/v1/volumes?printType=books&maxResults=8&q=' + encodeURIComponent(termo));
+          if (!r2.ok) throw new Error('http ' + r2.status);
+          var itens = (await r2.json()).items || [];
+          box.textContent = '';
+          if (!itens.length) {box.textContent = 'Nada encontrado. Preencha manualmente abaixo.'; return;}
+          itens.forEach(function (v) {
+            var d = doVolume(v), b = document.createElement('button');
+            b.type = 'button'; b.className = 'res';
+            var c;
+            if (d.capa) {c = document.createElement('img'); c.src = d.capa; c.alt = '';} else {c = document.createElement('div'); c.className = 'sem';}
+            var t = document.createElement('div'), n = document.createElement('b'), s = document.createElement('small');
+            n.textContent = d.titulo || '(sem título)';
+            s.textContent = [d.autor, d.editora, d.ano].filter(Boolean).join(' · ');
+            t.appendChild(n); t.appendChild(s); b.appendChild(c); b.appendChild(t);
+            b.addEventListener('click', function () {preencher(d); box.textContent = '';});
+            box.appendChild(b);
+          });
+        } catch (e) {box.textContent = 'Não foi possível consultar o Google Livros agora. Preencha manualmente.';}
+      }
+
+      /* ---------- formulário ---------- */
+      var CAMPOS = ['titulo', 'autor', 'editora', 'ano', 'isbn', 'paginas', 'inicio', 'fim', 'local', 'link', 'capa', 'obs'];
+      function preencher(d) {
+        CAMPOS.forEach(function (k) {if (d[k] !== undefined && d[k] !== '') $('#f_' + k).value = d[k];});
+        previa();
+      }
+      function previa() {
+        var u = https($('#f_capa').value), img = $('#previa');
+        if (u) {img.src = u; img.style.display = 'block';} else {img.removeAttribute('src'); img.style.display = 'none';}
+      }
+      function abrirLivro(id) {
+        state.editId = id || null;
+        var l = id ? state.livros.find(function (x) {return x.id === id;}) : null;
+        $('#formLivro').reset(); $('#resultados').textContent = '';
+        CAMPOS.forEach(function (k) {$('#f_' + k).value = l && l[k] != null ? l[k] : '';});
+        $('#tituloDlg').textContent = l ? 'Editar livro' : 'Adicionar livro';
+        $('#blocoBusca').hidden = !!l; $('#btnExcluir').hidden = !l;
+        previa(); $('#dlgLivro').showModal();
+        if (!l) $('#q').focus();
+      }
+      function confirmarLivro() {
+        var l = {};
+        CAMPOS.forEach(function (k) {l[k] = $('#f_' + k).value.trim();});
+        if (!l.titulo) return;
+        if (l.inicio && l.fim && l.fim < l.inicio) {toast('A data de fim não pode ser anterior à de início.'); return false;}
+        if (state.editId) {
+          var i = state.livros.findIndex(function (x) {return x.id === state.editId;});
+          l.id = state.editId; l.criadoEm = state.livros[i].criadoEm; state.livros[i] = l;
+        } else {l.id = novoId(); l.criadoEm = new Date().toISOString(); state.livros.push(l);}
+        state.sujo = true; render();
+      }
+
+      /* ---------- lista ---------- */
+      function render() {
+        var termo = norm($('#busca').value).trim(), filtro = $('#filtro').value, grade = $('#grade');
+        var lista = state.livros.filter(function (l) {
+          if (filtro && situacao(l) !== filtro) return false;
+          if (!termo) return true;
+          return termo.split(/\s+/).every(function (p) {
+            return norm([l.titulo, l.autor, l.editora, l.isbn, l.local, l.ano, l.obs].join(' ')).indexOf(p) !== -1;
+          });
+        }).sort(function (a, b) {return norm(a.titulo).localeCompare(norm(b.titulo));});
+
+        grade.textContent = '';
+        $('#info').textContent = lista.length + ' de ' + state.livros.length + ' livro(s)';
+        if (!lista.length) {
+          var v = document.createElement('div'); v.className = 'vazio';
+          v.textContent = state.livros.length ? 'Nenhum livro encontrado.' : 'A biblioteca está vazia. Clique em “+ Adicionar”.';
+          grade.appendChild(v);
+        }
+        lista.forEach(function (l) {
+          var card = document.createElement('div'); card.className = 'livro'; card.tabIndex = 0;
+          var capa = document.createElement('div'); capa.className = 'capa';
+          var u = https(l.capa);
+          if (u) {var img = document.createElement('img'); img.loading = 'lazy'; img.alt = 'Capa de ' + l.titulo; img.src = u; img.onerror = function () {img.remove(); capa.textContent = l.titulo;}; capa.appendChild(img);}
+          else capa.textContent = l.titulo;
+          var meta = document.createElement('div'); meta.className = 'meta';
+          var t = document.createElement('b'); t.textContent = l.titulo; meta.appendChild(t);
+          if (l.autor) {var a = document.createElement('span'); a.textContent = l.autor; meta.appendChild(a);}
+          if (l.local) {var p = document.createElement('span'); p.textContent = '📍 ' + l.local; meta.appendChild(p);}
+          var s = situacao(l), tag = document.createElement('span'); tag.className = 'tag ' + s; tag.textContent = ROTULO[s]; meta.appendChild(tag);
+          card.appendChild(capa); card.appendChild(meta);
+          card.addEventListener('click', function () {abrirLivro(l.id);});
+          card.addEventListener('keydown', function (e) {if (e.key === 'Enter') abrirLivro(l.id);});
+          grade.appendChild(card);
+        });
+        atualizarEstado();
+      }
+      function atualizarEstado() {
+        var e = $('#estado');
+        e.textContent = state.sujo ? 'Alterações não salvas' : '';
+        e.className = state.sujo ? 'sujo' : '';
+        $('#btnSalvar').disabled = !state.sujo;
+        $('#btnSalvar').className = state.sujo ? 'pri' : '';
+      }
+
+      /* ---------- configuração e backup ---------- */
+      function abrirConfig() {
+        $('#c_owner').value = cfg.owner; $('#c_repo').value = cfg.repo; $('#c_branch').value = cfg.branch;
+        $('#c_path').value = cfg.path; $('#c_token').value = cfg.token; $('#dlgConfig').showModal();
+      }
+      function exportar() {
+        var blob = new Blob([JSON.stringify({livros: state.livros}, null, 2)], {type: 'application/json'});
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = 'livros-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () {URL.revokeObjectURL(a.href);}, 1000);
+      }
+      function importar(arq) {
+        var rd = new FileReader();
+        rd.onload = function () {
+          try {
+            var lista = lerDados(String(rd.result));
+            lista.forEach(function (l) {if (!l.id) l.id = novoId();});
+            state.livros = lista; state.sujo = true; render(); $('#dlgConfig').close(); toast('Importado. Clique em Salvar para enviar ao GitHub.');
+          } catch (e) {toast('Arquivo JSON inválido.');}
+        };
+        rd.readAsText(arq);
+      }
+
+      /* ---------- eventos ---------- */
+      $('#busca').addEventListener('input', render);
+      $('#filtro').addEventListener('change', render);
+      $('#btnNovo').addEventListener('click', function () {abrirLivro(null);});
+      $('#btnSalvar').addEventListener('click', salvar);
+      $('#btnConfig').addEventListener('click', abrirConfig);
+      $('#btnBuscar').addEventListener('click', buscarGoogle);
+      $('#q').addEventListener('keydown', function (e) {if (e.key === 'Enter') {e.preventDefault(); buscarGoogle();} });
+      $('#f_capa').addEventListener('input', previa);
+      $('#btnCancelar').addEventListener('click', function () {$('#dlgLivro').close();});
+      $('#btnFecharCfg').addEventListener('click', function () {$('#dlgConfig').close();});
+      $('#btnExcluir').addEventListener('click', function () {
+        if (!confirm('Excluir este livro da biblioteca?')) return;
+        state.livros = state.livros.filter(function (x) {return x.id !== state.editId;});
+        state.sujo = true; $('#dlgLivro').close(); render();
+      });
+      $('#formLivro').addEventListener('submit', function (e) {
+        if (confirmarLivro() === false) e.preventDefault();
+      });
+      $('#formConfig').addEventListener('submit', async function () {
+        cfg.owner = $('#c_owner').value.trim(); cfg.repo = $('#c_repo').value.trim();
+        cfg.branch = $('#c_branch').value.trim() || 'main'; cfg.path = $('#c_path').value.trim() || 'data/livros.json';
+        cfg.token = $('#c_token').value.trim(); gravarConfig();
+        if (!state.sujo) {await carregar(); render();}
+        toast('Configuração guardada.');
+      });
+      $('#btnExportar').addEventListener('click', exportar);
+      $('#btnImportar').addEventListener('click', function () {$('#arquivo').click();});
+      $('#arquivo').addEventListener('change', function (e) {if (e.target.files[0]) importar(e.target.files[0]); e.target.value = '';});
+      window.addEventListener('beforeunload', function (e) {if (state.sujo) {e.preventDefault(); e.returnValue = '';} });
+
+      carregar().then(render);
+    })();
+  </script>
+</body>
+
+</html>
