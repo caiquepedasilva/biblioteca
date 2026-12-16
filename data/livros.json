@@ -2847,6 +2847,38 @@
       "obs": "",
       "id": "5ec8e27d-cd4d-4784-a8e2-9e96e6cc358e",
       "criadoEm": "2026-12-16T00:17:32.000Z"
+    },
+    {
+      "titulo": "Os Irmãos Karamázov",
+      "autor": "Fiódor Dostoiévski",
+      "editora": "Editora 34",
+      "ano": "2012",
+      "isbn": "9788573264098",
+      "paginas": "1040",
+      "inicio": "",
+      "fim": "",
+      "local": "A1",
+      "link": "https://books.google.com/books?id=vMh6PgAACAAJ",
+      "capa": "https://books.google.com/books/content?id=vMh6PgAACAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api",
+      "obs": "",
+      "id": "ecb951e9-d6ad-4855-aec4-cc1e81d765e1",
+      "criadoEm": "2026-12-16T18:46:46.143Z"
+    },
+    {
+      "titulo": "Memórias do Subsolo",
+      "autor": "Fiódor Dostoiévski",
+      "editora": "Todavia",
+      "ano": "2022",
+      "isbn": "9786556923499",
+      "paginas": "200",
+      "inicio": "",
+      "fim": "",
+      "local": "A1",
+      "link": "https://books.google.com.br/books?id=F4-JEAAAQBAJ",
+      "capa": "https://books.google.com/books/content?id=F4-JEAAAQBAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api",
+      "obs": "",
+      "id": "28dcd58e-e885-418e-aa00-1110d0b796b6",
+      "criadoEm": "2026-12-16T18:48:04.648Z"
     }
   ]
 }
