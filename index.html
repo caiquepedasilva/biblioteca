@@ -4,6 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; connect-src 'self' https://api.github.com https://www.googleapis.com; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
   <title>Minha Biblioteca</title>
   <style>
     :root {
@@ -416,7 +419,7 @@
     <form method="dialog" class="dlg" id="formConfig">
       <h2>Configurações</h2>
       <p class="ajuda">Para <b>salvar</b> no GitHub, a página precisa de um token com permissão de escrita em um único
-        repositório (veja o README). O token fica guardado somente neste navegador.</p>
+        repositório (veja o README). Por padrão o token fica só na aba aberta e some ao fechá-la.</p>
       <div class="campos">
         <label>Usuário/organização<input id="c_owner"></label>
         <label>Repositório<input id="c_repo"></label>
@@ -424,6 +427,11 @@
         <label>Arquivo JSON<input id="c_path"></label>
         <label class="full">Token de acesso pessoal (fine-grained)<input id="c_token" type="password" autocomplete="off"
             placeholder="github_pat_…"></label>
+        <label class="full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="c_lembrar"
+            style="width:auto"> Lembrar o token neste navegador (menos seguro; por padrão vale só até fechar a
+          aba)</label>
+        <label class="full">Chave da API Google Books (opcional)<input id="c_gkey" type="password" autocomplete="off"
+            placeholder="Use se a busca acusar limite de consultas"></label>
       </div>
       <div class="acoes">
         <button type="button" id="btnExportar" class="esq">Exportar JSON</button>
@@ -440,17 +448,17 @@
   <script>
     (function () {
       'use strict';
-      var $ = function (s) {return document.querySelector(s);};
-      var CFG_KEY = 'biblioteca.config.v1';
-      var state = {livros: [], sha: null, sujo: false, editId: null};
+      var $ = function (s) { return document.querySelector(s); };
+      var CFG_KEY = 'biblioteca.config.v1', TOK_KEY = 'biblioteca.token.v1';
+      var state = { livros: [], sha: null, sujo: false, editId: null };
       var cfg = lerConfig();
 
       /* ---------- utilidades ---------- */
-      function norm(s) {return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();}
-      function novoId() {return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(16).slice(2);}
+      function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+      function novoId() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(16).slice(2); }
       function toast(msg, ms) {
         var t = $('#toast'); t.textContent = msg; t.style.display = 'block';
-        clearTimeout(toast._t); toast._t = setTimeout(function () {t.style.display = 'none';}, ms || 3500);
+        clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, ms || 3500);
       }
       function utf8ParaB64(str) {
         var bytes = new TextEncoder().encode(str), bin = '';
@@ -467,22 +475,34 @@
         u = String(u).replace(/^http:\/\//i, 'https://').replace('&edge=curl', '');
         return /^https:\/\//i.test(u) ? u : '';
       }
-      function situacao(l) {return l.fim ? 'lido' : (l.inicio ? 'lendo' : 'nao');}
-      var ROTULO = {lido: 'Lido', lendo: 'Lendo', nao: 'Não lido'};
+      function situacao(l) { return l.fim ? 'lido' : (l.inicio ? 'lendo' : 'nao'); }
+      var ROTULO = { lido: 'Lido', lendo: 'Lendo', nao: 'Não lido' };
 
       /* ---------- configuração ---------- */
       function lerConfig() {
-        var c = {owner: '', repo: '', branch: 'main', path: 'data/livros.json', token: ''};
+        var c = { owner: '', repo: '', branch: 'main', path: 'data/livros.json', token: '', gkey: '' };
         // Se estiver no GitHub Pages (usuario.github.io/repo/), deduz usuário e repositório.
         var m = location.hostname.match(/^([^.]+)\.github\.io$/i);
-        if (m) {c.owner = m[1]; c.repo = location.pathname.split('/').filter(Boolean)[0] || (m[1] + '.github.io');}
+        if (m) { c.owner = m[1]; c.repo = location.pathname.split('/').filter(Boolean)[0] || (m[1] + '.github.io'); }
         try {
           var salvo = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
-          Object.keys(salvo).forEach(function (k) {if (salvo[k]) c[k] = salvo[k];});
+          Object.keys(salvo).forEach(function (k) { if (k !== 'token' && k !== 'lembrar' && salvo[k]) c[k] = salvo[k]; });
+        } catch (e) { }
+        try {
+          var tl = localStorage.getItem(TOK_KEY), ts = sessionStorage.getItem(TOK_KEY);
+          c.token = ts || tl || ''; c.lembrar = !!tl;
         } catch (e) { }
         return c;
       }
-      function gravarConfig() {try {localStorage.setItem(CFG_KEY, JSON.stringify(cfg));} catch (e) {toast('Não foi possível guardar a configuração neste navegador.');} }
+      function gravarConfig() {
+        try {
+          var copia = Object.assign({}, cfg); delete copia.token; delete copia.lembrar;
+          localStorage.setItem(CFG_KEY, JSON.stringify(copia));
+          localStorage.removeItem(TOK_KEY); sessionStorage.removeItem(TOK_KEY);
+          // Por padrão o token vale só até fechar a aba; só persiste se o usuário marcar a opção.
+          if (cfg.token) (cfg.lembrar ? localStorage : sessionStorage).setItem(TOK_KEY, cfg.token);
+        } catch (e) { toast('Não foi possível guardar a configuração neste navegador.'); }
+      }
 
       /* ---------- GitHub ---------- */
       function apiUrl() {
@@ -490,7 +510,7 @@
           '/contents/' + cfg.path.split('/').map(encodeURIComponent).join('/');
       }
       function cab() {
-        var h = {'Accept': 'application/vnd.github+json'};
+        var h = { 'Accept': 'application/vnd.github+json' };
         if (cfg.token) h['Authorization'] = 'Bearer ' + cfg.token;
         return h;
       }
@@ -501,37 +521,37 @@
       async function carregar() {
         if (cfg.owner && cfg.repo) {
           try {
-            var r = await fetch(apiUrl() + '?ref=' + encodeURIComponent(cfg.branch) + '&_=' + Date.now(), {headers: cab(), cache: 'no-store'});
+            var r = await fetch(apiUrl() + '?ref=' + encodeURIComponent(cfg.branch) + '&_=' + Date.now(), { headers: cab(), cache: 'no-store' });
             if (r.ok) {
               var j = await r.json();
               state.sha = j.sha; state.livros = lerDados(b64ParaUtf8(j.content)); state.sujo = false;
               return;
             }
-            if (r.status === 404) {state.sha = null; state.livros = []; state.sujo = false; return;}
-          } catch (e) { /* cai para o arquivo local */}
+            if (r.status === 404) { state.sha = null; state.livros = []; state.sujo = false; return; }
+          } catch (e) { /* cai para o arquivo local */ }
         }
         try {
-          var r2 = await fetch(cfg.path + '?_=' + Date.now(), {cache: 'no-store'});
-          if (r2.ok) {state.livros = lerDados(await r2.text());}
-        } catch (e) {toast('Não foi possível carregar a biblioteca.');}
+          var r2 = await fetch(cfg.path + '?_=' + Date.now(), { cache: 'no-store' });
+          if (r2.ok) { state.livros = lerDados(await r2.text()); }
+        } catch (e) { toast('Não foi possível carregar a biblioteca.'); }
       }
       async function salvar() {
-        if (!cfg.token || !cfg.owner || !cfg.repo) {abrirConfig(); toast('Informe o repositório e o token para salvar.'); return;}
+        if (!cfg.token || !cfg.owner || !cfg.repo) { abrirConfig(); toast('Informe o repositório e o token para salvar.'); return; }
         var btn = $('#btnSalvar'); btn.disabled = true; btn.textContent = 'Salvando…';
         try {
           var corpo = {
             message: 'chore: atualiza biblioteca (' + state.livros.length + ' livros)',
-            content: utf8ParaB64(JSON.stringify({livros: state.livros}, null, 2) + '\n'),
+            content: utf8ParaB64(JSON.stringify({ livros: state.livros }, null, 2) + '\n'),
             branch: cfg.branch
           };
           if (state.sha) corpo.sha = state.sha;
-          var r = await fetch(apiUrl(), {method: 'PUT', headers: Object.assign({'Content-Type': 'application/json'}, cab()), body: JSON.stringify(corpo)});
-          var j = await r.json().catch(function () {return {};});
-          if (r.ok) {state.sha = j.content.sha; state.sujo = false; toast('Biblioteca salva no GitHub.');}
+          var r = await fetch(apiUrl(), { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, cab()), body: JSON.stringify(corpo) });
+          var j = await r.json().catch(function () { return {}; });
+          if (r.ok) { state.sha = j.content.sha; state.sujo = false; toast('Biblioteca salva no GitHub.'); }
           else if (r.status === 409 || r.status === 422) toast('O arquivo mudou no GitHub. Exporte seus dados, recarregue a página e tente de novo.', 7000);
           else if (r.status === 401 || r.status === 403) toast('Token sem permissão ou expirado. Confira as configurações.', 6000);
           else toast('Erro ao salvar (' + r.status + '): ' + (j.message || ''), 6000);
-        } catch (e) {toast('Falha de rede ao salvar.');}
+        } catch (e) { toast('Falha de rede ao salvar.'); }
         btn.textContent = 'Salvar'; atualizarEstado();
       }
 
@@ -541,7 +561,7 @@
         return m ? m[1] : null;
       }
       function doVolume(v) {
-        var i = v.volumeInfo || {}, ids = (i.industryIdentifiers || []).map(function (x) {return x.identifier;}).join(', ');
+        var i = v.volumeInfo || {}, ids = (i.industryIdentifiers || []).map(function (x) { return x.identifier; }).join(', ');
         var capa = i.imageLinks ? (i.imageLinks.thumbnail || i.imageLinks.smallThumbnail) : '';
         return {
           titulo: [i.title, i.subtitle].filter(Boolean).join(': '),
@@ -554,53 +574,54 @@
           link: i.infoLink ? https(i.infoLink) : (v.id ? 'https://books.google.com/books?id=' + v.id : '')
         };
       }
+      function chave(sep) { return cfg.gkey ? sep + 'key=' + encodeURIComponent(cfg.gkey) : ''; }
       async function buscarGoogle() {
         var q = $('#q').value.trim(); if (!q) return;
         var box = $('#resultados'); box.textContent = 'Buscando…';
         try {
           var id = /^https?:\/\//i.test(q) ? idDoLink(q) : null;
           if (id) {
-            var r = await fetch('https://www.googleapis.com/books/v1/volumes/' + encodeURIComponent(id));
+            var r = await fetch('https://www.googleapis.com/books/v1/volumes/' + encodeURIComponent(id) + chave('?'));
             if (!r.ok) throw new Error('http ' + r.status);
             preencher(doVolume(await r.json())); box.textContent = ''; return;
           }
           var isbn = q.replace(/[-\s]/g, '');
           var termo = /^\d{10}(\d{3})?$/.test(isbn) ? 'isbn:' + isbn : q;
-          var r2 = await fetch('https://www.googleapis.com/books/v1/volumes?printType=books&maxResults=8&q=' + encodeURIComponent(termo));
+          var r2 = await fetch('https://www.googleapis.com/books/v1/volumes?printType=books&maxResults=8&q=' + encodeURIComponent(termo) + chave('&'));
           if (!r2.ok) throw new Error('http ' + r2.status);
           var itens = (await r2.json()).items || [];
           box.textContent = '';
-          if (!itens.length) {box.textContent = 'Nada encontrado. Preencha manualmente abaixo.'; return;}
+          if (!itens.length) { box.textContent = 'Nada encontrado. Preencha manualmente abaixo.'; return; }
           itens.forEach(function (v) {
             var d = doVolume(v), b = document.createElement('button');
             b.type = 'button'; b.className = 'res';
             var c;
-            if (d.capa) {c = document.createElement('img'); c.src = d.capa; c.alt = '';} else {c = document.createElement('div'); c.className = 'sem';}
+            if (d.capa) { c = document.createElement('img'); c.src = d.capa; c.alt = ''; } else { c = document.createElement('div'); c.className = 'sem'; }
             var t = document.createElement('div'), n = document.createElement('b'), s = document.createElement('small');
             n.textContent = d.titulo || '(sem título)';
             s.textContent = [d.autor, d.editora, d.ano].filter(Boolean).join(' · ');
             t.appendChild(n); t.appendChild(s); b.appendChild(c); b.appendChild(t);
-            b.addEventListener('click', function () {preencher(d); box.textContent = '';});
+            b.addEventListener('click', function () { preencher(d); box.textContent = ''; });
             box.appendChild(b);
           });
-        } catch (e) {box.textContent = 'Não foi possível consultar o Google Livros agora. Preencha manualmente.';}
+        } catch (e) { box.textContent = 'Não foi possível consultar o Google Livros agora (' + e.message + '). Se for limite de consultas (429), informe uma chave da API em ⚙. Ou preencha manualmente.'; }
       }
 
       /* ---------- formulário ---------- */
       var CAMPOS = ['titulo', 'autor', 'editora', 'ano', 'isbn', 'paginas', 'inicio', 'fim', 'local', 'link', 'capa', 'obs'];
       function preencher(d) {
-        CAMPOS.forEach(function (k) {if (d[k] !== undefined && d[k] !== '') $('#f_' + k).value = d[k];});
+        CAMPOS.forEach(function (k) { if (d[k] !== undefined && d[k] !== '') $('#f_' + k).value = d[k]; });
         previa();
       }
       function previa() {
         var u = https($('#f_capa').value), img = $('#previa');
-        if (u) {img.src = u; img.style.display = 'block';} else {img.removeAttribute('src'); img.style.display = 'none';}
+        if (u) { img.src = u; img.style.display = 'block'; } else { img.removeAttribute('src'); img.style.display = 'none'; }
       }
       function abrirLivro(id) {
         state.editId = id || null;
-        var l = id ? state.livros.find(function (x) {return x.id === id;}) : null;
+        var l = id ? state.livros.find(function (x) { return x.id === id; }) : null;
         $('#formLivro').reset(); $('#resultados').textContent = '';
-        CAMPOS.forEach(function (k) {$('#f_' + k).value = l && l[k] != null ? l[k] : '';});
+        CAMPOS.forEach(function (k) { $('#f_' + k).value = l && l[k] != null ? l[k] : ''; });
         $('#tituloDlg').textContent = l ? 'Editar livro' : 'Adicionar livro';
         $('#blocoBusca').hidden = !!l; $('#btnExcluir').hidden = !l;
         previa(); $('#dlgLivro').showModal();
@@ -608,17 +629,27 @@
       }
       function confirmarLivro() {
         var l = {};
-        CAMPOS.forEach(function (k) {l[k] = $('#f_' + k).value.trim();});
+        CAMPOS.forEach(function (k) { l[k] = $('#f_' + k).value.trim(); });
         if (!l.titulo) return;
-        if (l.inicio && l.fim && l.fim < l.inicio) {toast('A data de fim não pode ser anterior à de início.'); return false;}
+        if (l.inicio && l.fim && l.fim < l.inicio) { toast('A data de fim não pode ser anterior à de início.'); return false; }
         if (state.editId) {
-          var i = state.livros.findIndex(function (x) {return x.id === state.editId;});
+          var i = state.livros.findIndex(function (x) { return x.id === state.editId; });
           l.id = state.editId; l.criadoEm = state.livros[i].criadoEm; state.livros[i] = l;
-        } else {l.id = novoId(); l.criadoEm = new Date().toISOString(); state.livros.push(l);}
+        } else { l.id = novoId(); l.criadoEm = new Date().toISOString(); state.livros.push(l); }
         state.sujo = true; render();
       }
 
       /* ---------- lista ---------- */
+      // Fontes de capa, na ordem: URL salva, capa do Google Livros pelo id e Open Library pelo ISBN.
+      function capas(l) {
+        var lista = [https(l.capa)], gid = idDoLink(l.link || '') || idDoLink(l.capa || '');
+        if (gid) lista.push('https://books.google.com/books/publisher/content/images/frontcover/' + encodeURIComponent(gid) + '?fife=w400-h600');
+        var isbns = String(l.isbn || '').split(/[,;\s]+/).map(function (x) { return x.replace(/[^0-9Xx]/g, ''); }).filter(function (x) { return x.length === 13 || x.length === 10; });
+        isbns.sort(function (a, b) { return b.length - a.length; });
+        if (isbns.length) lista.push('https://covers.openlibrary.org/b/isbn/' + isbns[0] + '-M.jpg?default=false');
+        return lista.filter(function (x, i) { return x && lista.indexOf(x) === i; });
+      }
+
       function render() {
         var termo = norm($('#busca').value).trim(), filtro = $('#filtro').value, grade = $('#grade');
         var lista = state.livros.filter(function (l) {
@@ -627,7 +658,7 @@
           return termo.split(/\s+/).every(function (p) {
             return norm([l.titulo, l.autor, l.editora, l.isbn, l.local, l.ano, l.obs].join(' ')).indexOf(p) !== -1;
           });
-        }).sort(function (a, b) {return norm(a.titulo).localeCompare(norm(b.titulo));});
+        }).sort(function (a, b) { return norm(a.titulo).localeCompare(norm(b.titulo)); });
 
         grade.textContent = '';
         $('#info').textContent = lista.length + ' de ' + state.livros.length + ' livro(s)';
@@ -639,17 +670,21 @@
         lista.forEach(function (l) {
           var card = document.createElement('div'); card.className = 'livro'; card.tabIndex = 0;
           var capa = document.createElement('div'); capa.className = 'capa';
-          var u = https(l.capa);
-          if (u) {var img = document.createElement('img'); img.loading = 'lazy'; img.alt = 'Capa de ' + l.titulo; img.src = u; img.onerror = function () {img.remove(); capa.textContent = l.titulo;}; capa.appendChild(img);}
-          else capa.textContent = l.titulo;
+          var urls = capas(l);
+          if (urls.length) {
+            var img = document.createElement('img'), n = 0;
+            img.alt = 'Capa de ' + l.titulo; img.referrerPolicy = 'no-referrer';
+            img.onerror = function () { n++; if (n < urls.length) img.src = urls[n]; else { img.remove(); capa.textContent = l.titulo; } };
+            img.src = urls[0]; capa.appendChild(img);
+          } else capa.textContent = l.titulo;
           var meta = document.createElement('div'); meta.className = 'meta';
           var t = document.createElement('b'); t.textContent = l.titulo; meta.appendChild(t);
-          if (l.autor) {var a = document.createElement('span'); a.textContent = l.autor; meta.appendChild(a);}
-          if (l.local) {var p = document.createElement('span'); p.textContent = '📍 ' + l.local; meta.appendChild(p);}
+          if (l.autor) { var a = document.createElement('span'); a.textContent = l.autor; meta.appendChild(a); }
+          if (l.local) { var p = document.createElement('span'); p.textContent = '📍 ' + l.local; meta.appendChild(p); }
           var s = situacao(l), tag = document.createElement('span'); tag.className = 'tag ' + s; tag.textContent = ROTULO[s]; meta.appendChild(tag);
           card.appendChild(capa); card.appendChild(meta);
-          card.addEventListener('click', function () {abrirLivro(l.id);});
-          card.addEventListener('keydown', function (e) {if (e.key === 'Enter') abrirLivro(l.id);});
+          card.addEventListener('click', function () { abrirLivro(l.id); });
+          card.addEventListener('keydown', function (e) { if (e.key === 'Enter') abrirLivro(l.id); });
           grade.appendChild(card);
         });
         atualizarEstado();
@@ -665,22 +700,22 @@
       /* ---------- configuração e backup ---------- */
       function abrirConfig() {
         $('#c_owner').value = cfg.owner; $('#c_repo').value = cfg.repo; $('#c_branch').value = cfg.branch;
-        $('#c_path').value = cfg.path; $('#c_token').value = cfg.token; $('#dlgConfig').showModal();
+        $('#c_path').value = cfg.path; $('#c_token').value = cfg.token; $('#c_lembrar').checked = !!cfg.lembrar; $('#c_gkey').value = cfg.gkey; $('#dlgConfig').showModal();
       }
       function exportar() {
-        var blob = new Blob([JSON.stringify({livros: state.livros}, null, 2)], {type: 'application/json'});
+        var blob = new Blob([JSON.stringify({ livros: state.livros }, null, 2)], { type: 'application/json' });
         var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
         a.download = 'livros-' + new Date().toISOString().slice(0, 10) + '.json';
-        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () {URL.revokeObjectURL(a.href);}, 1000);
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
       }
       function importar(arq) {
         var rd = new FileReader();
         rd.onload = function () {
           try {
             var lista = lerDados(String(rd.result));
-            lista.forEach(function (l) {if (!l.id) l.id = novoId();});
+            lista.forEach(function (l) { if (!l.id) l.id = novoId(); });
             state.livros = lista; state.sujo = true; render(); $('#dlgConfig').close(); toast('Importado. Clique em Salvar para enviar ao GitHub.');
-          } catch (e) {toast('Arquivo JSON inválido.');}
+          } catch (e) { toast('Arquivo JSON inválido.'); }
         };
         rd.readAsText(arq);
       }
@@ -688,17 +723,17 @@
       /* ---------- eventos ---------- */
       $('#busca').addEventListener('input', render);
       $('#filtro').addEventListener('change', render);
-      $('#btnNovo').addEventListener('click', function () {abrirLivro(null);});
+      $('#btnNovo').addEventListener('click', function () { abrirLivro(null); });
       $('#btnSalvar').addEventListener('click', salvar);
       $('#btnConfig').addEventListener('click', abrirConfig);
       $('#btnBuscar').addEventListener('click', buscarGoogle);
-      $('#q').addEventListener('keydown', function (e) {if (e.key === 'Enter') {e.preventDefault(); buscarGoogle();} });
+      $('#q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); buscarGoogle(); } });
       $('#f_capa').addEventListener('input', previa);
-      $('#btnCancelar').addEventListener('click', function () {$('#dlgLivro').close();});
-      $('#btnFecharCfg').addEventListener('click', function () {$('#dlgConfig').close();});
+      $('#btnCancelar').addEventListener('click', function () { $('#dlgLivro').close(); });
+      $('#btnFecharCfg').addEventListener('click', function () { $('#dlgConfig').close(); });
       $('#btnExcluir').addEventListener('click', function () {
         if (!confirm('Excluir este livro da biblioteca?')) return;
-        state.livros = state.livros.filter(function (x) {return x.id !== state.editId;});
+        state.livros = state.livros.filter(function (x) { return x.id !== state.editId; });
         state.sujo = true; $('#dlgLivro').close(); render();
       });
       $('#formLivro').addEventListener('submit', function (e) {
@@ -707,14 +742,14 @@
       $('#formConfig').addEventListener('submit', async function () {
         cfg.owner = $('#c_owner').value.trim(); cfg.repo = $('#c_repo').value.trim();
         cfg.branch = $('#c_branch').value.trim() || 'main'; cfg.path = $('#c_path').value.trim() || 'data/livros.json';
-        cfg.token = $('#c_token').value.trim(); gravarConfig();
-        if (!state.sujo) {await carregar(); render();}
+        cfg.token = $('#c_token').value.trim(); cfg.lembrar = $('#c_lembrar').checked; cfg.gkey = $('#c_gkey').value.trim(); gravarConfig();
+        if (!state.sujo) { await carregar(); render(); }
         toast('Configuração guardada.');
       });
       $('#btnExportar').addEventListener('click', exportar);
-      $('#btnImportar').addEventListener('click', function () {$('#arquivo').click();});
-      $('#arquivo').addEventListener('change', function (e) {if (e.target.files[0]) importar(e.target.files[0]); e.target.value = '';});
-      window.addEventListener('beforeunload', function (e) {if (state.sujo) {e.preventDefault(); e.returnValue = '';} });
+      $('#btnImportar').addEventListener('click', function () { $('#arquivo').click(); });
+      $('#arquivo').addEventListener('change', function (e) { if (e.target.files[0]) importar(e.target.files[0]); e.target.value = ''; });
+      window.addEventListener('beforeunload', function (e) { if (state.sujo) { e.preventDefault(); e.returnValue = ''; } });
 
       carregar().then(render);
     })();
